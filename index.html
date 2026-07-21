@@ -1,0 +1,596 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Wayfare — language translator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600&family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --paper:#f6f1e4;
+    --paper-card:#fffdf7;
+    --paper-dim:#ece5d2;
+    --ink:#16241f;
+    --ink-soft:#54655d;
+    --amber:#c97a2b;
+    --amber-soft:#f0c98b;
+    --teal:#1f5c50;
+    --teal-soft:#d7e8e2;
+    --teal-deep:#123b33;
+    --line:rgba(22,36,31,0.14);
+    --line-strong:rgba(22,36,31,0.28);
+    --danger:#a13c2c;
+    --shadow:0 14px 34px rgba(22,36,31,0.10), 0 2px 8px rgba(22,36,31,0.06);
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background-color:var(--paper);
+    background-image:
+      radial-gradient(circle at 12% 8%, rgba(201,122,43,0.10), transparent 42%),
+      radial-gradient(circle at 88% 92%, rgba(31,92,80,0.10), transparent 45%);
+    color:var(--ink);
+    font-family:'Inter',sans-serif;
+    -webkit-font-smoothing:antialiased;
+    min-height:100vh;
+  }
+  .app{ max-width:980px; margin:0 auto; padding:52px 24px 90px; }
+
+  .masthead{ margin-bottom:40px; }
+  .mast-top{ display:flex; align-items:flex-end; justify-content:space-between; flex-wrap:wrap; gap:10px; }
+  .wordmark{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:38px;
+    letter-spacing:-0.01em;
+    margin:0;
+  }
+  .wordmark em{ font-style:normal; color:var(--amber); }
+  .tagline{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:12px;
+    color:var(--ink-soft);
+    letter-spacing:0.06em;
+    text-transform:uppercase;
+    margin:4px 0 0;
+  }
+  .underline{
+    height:3px;
+    margin-top:18px;
+    border-radius:2px;
+    background:linear-gradient(90deg,var(--amber),var(--teal) 60%,transparent);
+    background-size:200% 100%;
+    animation:draw 1.1s ease forwards;
+    transform-origin:left;
+  }
+  @keyframes draw{ from{ width:0; } to{ width:100%; } }
+
+  .panels{ position:relative; display:grid; grid-template-columns:1fr 1fr; gap:20px; }
+  .panel{
+    background:var(--paper-card);
+    border-radius:18px;
+    box-shadow:var(--shadow);
+    border:1px solid var(--line);
+    display:flex; flex-direction:column;
+    min-height:320px;
+    overflow:hidden;
+    transition:box-shadow 0.2s ease;
+  }
+  .panel:focus-within{ box-shadow:0 0 0 3px rgba(201,122,43,0.28), var(--shadow); }
+  .panel.target{ background:linear-gradient(180deg, var(--teal-soft), var(--paper-card) 40%); }
+
+  .panel-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  .lang-select{
+    -webkit-appearance:none; appearance:none;
+    background:transparent; border:none;
+    font-family:'Space Grotesk',sans-serif;
+    font-weight:600; font-size:16px; color:var(--ink);
+    padding:4px 24px 4px 0; cursor:pointer;
+    background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='8'><path d='M1 1l5 5 5-5' stroke='%2316241f' stroke-width='1.5' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+    background-repeat:no-repeat; background-position:right center;
+  }
+  .lang-select:focus{ outline:2px solid var(--amber); outline-offset:3px; border-radius:3px; }
+  .lang-code{
+    font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft);
+    background:var(--paper-dim); padding:3px 8px; border-radius:20px;
+  }
+  .engine-badge{
+    font-family:'IBM Plex Mono',monospace; font-size:10px; letter-spacing:0.04em;
+    padding:3px 9px; border-radius:20px; text-transform:uppercase;
+    background:var(--teal); color:var(--paper-card);
+    opacity:0; transition:opacity 0.25s ease;
+  }
+  .engine-badge.show{ opacity:1; }
+  .engine-badge.fallback{ background:var(--amber); }
+
+  textarea{
+    flex:1; resize:none; border:none; background:transparent;
+    padding:20px; font-family:'Inter',sans-serif; font-size:17px; line-height:1.6; color:var(--ink);
+  }
+  textarea:focus{ outline:none; }
+  textarea::placeholder{ color:var(--ink-soft); opacity:0.55; }
+  #outputText{ color:var(--teal-deep); font-weight:500; }
+  #outputText.loading{ color:var(--ink-soft); font-style:italic; }
+
+  .panel-foot{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:10px 18px 16px; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft);
+  }
+  .icon-row{ display:flex; gap:10px; }
+  .icon-btn{
+    border:1px solid var(--line-strong); background:var(--paper-card);
+    width:32px; height:32px; border-radius:50%;
+    display:flex; align-items:center; justify-content:center; cursor:pointer;
+    color:var(--ink); transition:background 0.15s ease, transform 0.1s ease, border-color 0.15s ease;
+  }
+  .icon-btn:hover{ background:var(--paper-dim); border-color:var(--amber); }
+  .icon-btn:active{ transform:scale(0.9); }
+  .icon-btn.copied{ background:var(--teal); border-color:var(--teal); color:var(--paper-card); }
+  .icon-btn.speaking{ background:var(--amber); border-color:var(--amber); color:var(--paper-card); }
+
+  .swap{
+    position:absolute; left:50%; top:64px; transform:translate(-50%,-50%);
+    width:48px; height:48px; border-radius:50%;
+    background:var(--ink); color:var(--paper);
+    border:4px solid var(--paper); box-shadow:var(--shadow);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; z-index:5;
+    transition:transform 0.4s cubic-bezier(0.34,1.56,0.64,1), background 0.15s ease;
+  }
+  .swap:hover{ background:var(--amber); }
+  .swap.spin{ transform:translate(-50%,-50%) rotate(180deg); }
+  .swap svg{ width:19px; height:19px; }
+
+  .controls{ display:flex; align-items:center; justify-content:space-between; margin-top:24px; gap:16px; flex-wrap:wrap; }
+  .translate-btn{
+    font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:15px;
+    background:var(--ink); color:var(--paper); border:none;
+    padding:14px 30px; border-radius:30px; cursor:pointer; letter-spacing:0.01em;
+    box-shadow:var(--shadow); transition:background 0.15s ease, transform 0.1s ease;
+  }
+  .translate-btn:hover{ background:var(--teal-deep); transform:translateY(-1px); }
+  .translate-btn:disabled{ background:var(--line-strong); box-shadow:none; cursor:not-allowed; transform:none; }
+  .status{ font-family:'IBM Plex Mono',monospace; font-size:12px; color:var(--ink-soft); min-height:16px; }
+  .status.err{ color:var(--danger); }
+
+  .divider{ margin:52px 0 30px; display:flex; align-items:center; gap:14px; }
+  .divider::before,.divider::after{ content:''; flex:1; height:1px; background:var(--line); }
+  .divider span{ font-family:'IBM Plex Mono',monospace; font-size:11px; letter-spacing:0.08em; text-transform:uppercase; color:var(--ink-soft); }
+
+  .assistant{
+    background:var(--paper-card); border-radius:18px; box-shadow:var(--shadow); border:1px solid var(--line);
+    padding:22px 24px 20px;
+  }
+  .assistant-head{ display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px; margin-bottom:6px; }
+  .assistant-title{ font-family:'Space Grotesk',sans-serif; font-weight:600; font-size:17px; margin:0; display:flex; align-items:center; gap:8px; }
+  .assistant-title .dot{ width:8px; height:8px; border-radius:50%; background:var(--teal); display:inline-block; }
+  .assistant-sub{ font-size:13px; color:var(--ink-soft); margin:0 0 16px; }
+
+  .voice-toggle{ display:flex; align-items:center; gap:8px; font-family:'IBM Plex Mono',monospace; font-size:11px; color:var(--ink-soft); }
+  .switch{ position:relative; width:36px; height:20px; }
+  .switch input{ opacity:0; width:0; height:0; }
+  .slider{ position:absolute; inset:0; background:var(--line-strong); border-radius:20px; cursor:pointer; transition:background 0.2s ease; }
+  .slider::before{ content:''; position:absolute; width:14px; height:14px; left:3px; top:3px; background:var(--paper-card); border-radius:50%; transition:transform 0.2s ease; }
+  .switch input:checked + .slider{ background:var(--teal); }
+  .switch input:checked + .slider::before{ transform:translateX(16px); }
+
+  .chips{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:16px; }
+  .chip{
+    font-family:'Inter',sans-serif; font-size:12.5px; color:var(--teal-deep);
+    background:var(--teal-soft); border:1px solid transparent; padding:7px 14px;
+    border-radius:20px; cursor:pointer; transition:border-color 0.15s ease, background 0.15s ease;
+  }
+  .chip:hover{ border-color:var(--teal); }
+
+  .chat-log{ display:flex; flex-direction:column; gap:12px; max-height:340px; overflow-y:auto; margin-bottom:14px; padding-right:4px; }
+  .msg{ max-width:82%; padding:11px 15px; border-radius:14px; font-size:14.5px; line-height:1.55; }
+  .msg.user{ align-self:flex-end; background:var(--ink); color:var(--paper); border-bottom-right-radius:4px; }
+  .msg.assistant{ align-self:flex-start; background:var(--teal-soft); color:var(--teal-deep); border-bottom-left-radius:4px; display:flex; gap:10px; align-items:flex-start; }
+  .msg.assistant .bubble-text{ flex:1; }
+  .msg.assistant .replay{
+    flex-shrink:0; width:22px; height:22px; border-radius:50%; border:1px solid var(--teal);
+    background:transparent; color:var(--teal-deep); display:flex; align-items:center; justify-content:center; cursor:pointer; margin-top:1px;
+  }
+  .msg.assistant .replay:hover{ background:var(--teal); color:var(--paper-card); }
+  .msg.pending{ color:var(--ink-soft); font-style:italic; }
+  .msg.err{ background:#f6dcd6; color:var(--danger); }
+
+  .chat-input-row{ display:flex; gap:10px; }
+  .chat-input-row input{
+    flex:1; border:1px solid var(--line-strong); border-radius:24px; padding:11px 18px;
+    font-family:'Inter',sans-serif; font-size:14.5px; background:var(--paper); color:var(--ink);
+  }
+  .chat-input-row input:focus{ outline:2px solid var(--amber); outline-offset:1px; }
+  .chat-send{
+    width:42px; height:42px; border-radius:50%; border:none; background:var(--amber); color:var(--paper-card);
+    display:flex; align-items:center; justify-content:center; cursor:pointer; flex-shrink:0; transition:background 0.15s ease;
+  }
+  .chat-send:hover{ background:var(--teal-deep); }
+  .chat-send:disabled{ background:var(--line-strong); cursor:not-allowed; }
+
+  .hint{ margin-top:30px; font-size:13px; color:var(--ink-soft); display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; }
+  .hint kbd{ font-family:'IBM Plex Mono',monospace; background:var(--paper-dim); padding:1px 6px; border-radius:3px; border:1px solid var(--line); }
+
+  @media (max-width:640px){
+    .panels{ grid-template-columns:1fr; }
+    .swap{ position:relative; top:auto; left:auto; transform:none; margin:-24px auto -24px; }
+    .swap.spin{ transform:rotate(180deg); }
+    .msg{ max-width:92%; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <div class="masthead">
+    <div class="mast-top">
+      <div>
+        <p class="wordmark">way<em>fare</em></p>
+        <p class="tagline">AI-assisted translation, with a voice</p>
+      </div>
+      <p class="tagline" id="charCounter">0 / 480</p>
+    </div>
+    <div class="underline"></div>
+  </div>
+
+  <div class="panels">
+    <div class="panel source">
+      <div class="panel-head">
+        <select id="sourceLang" class="lang-select" aria-label="Source language"></select>
+        <span class="lang-code" id="sourceCode">EN</span>
+      </div>
+      <textarea id="inputText" placeholder="Type or paste text to translate…" maxlength="480"></textarea>
+      <div class="panel-foot">
+        <span>&nbsp;</span>
+        <div class="icon-row">
+          <button class="icon-btn" id="speakSource" aria-label="Listen to source text" title="Listen">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+          </button>
+          <button class="icon-btn" id="clearSource" aria-label="Clear text" title="Clear">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"></line><line x1="6" y1="6" x2="18" y2="18"></line></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="panel target">
+      <div class="panel-head">
+        <select id="targetLang" class="lang-select" aria-label="Target language"></select>
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="engine-badge" id="engineBadge">AI</span>
+          <span class="lang-code" id="targetCode">ES</span>
+        </div>
+      </div>
+      <textarea id="outputText" placeholder="Translation appears here…" readonly></textarea>
+      <div class="panel-foot">
+        <span>&nbsp;</span>
+        <div class="icon-row">
+          <button class="icon-btn" id="speakTarget" aria-label="Listen to translation" title="Listen">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>
+          </button>
+          <button class="icon-btn" id="copyTarget" aria-label="Copy translation" title="Copy">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"></rect><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path></svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <button class="swap" id="swapBtn" aria-label="Swap languages" title="Swap languages">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="17 1 21 5 17 9"></polyline><path d="M3 11V9a4 4 0 0 1 4-4h14"></path><polyline points="7 23 3 19 7 15"></polyline><path d="M21 13v2a4 4 0 0 1-4 4H3"></path></svg>
+    </button>
+  </div>
+
+  <div class="controls">
+    <button class="translate-btn" id="translateBtn">Translate</button>
+    <p class="status" id="statusMsg">&nbsp;</p>
+  </div>
+
+  <div class="divider"><span>Talk it through</span></div>
+
+  <div class="assistant">
+    <div class="assistant-head">
+      <p class="assistant-title"><span class="dot"></span>Ask Wayfare</p>
+      <label class="voice-toggle">
+        Voice replies
+        <span class="switch">
+          <input type="checkbox" id="voiceToggle" checked>
+          <span class="slider"></span>
+        </span>
+      </label>
+    </div>
+    <p class="assistant-sub">Ask about nuance, tone, or alternate phrasings — the assistant will answer in the chat and read it aloud.</p>
+
+    <div class="chips">
+      <button class="chip" data-prompt="Explain any nuance or tone in this translation I should know about.">Explain the nuance</button>
+      <button class="chip" data-prompt="Give me two alternative ways to phrase this translation.">Give alternatives</button>
+      <button class="chip" data-prompt="Use the translated phrase in one natural example sentence.">Example sentence</button>
+      <button class="chip" data-prompt="Is this translation formal or casual, and when would I use it?">Formality check</button>
+    </div>
+
+    <div class="chat-log" id="chatLog"></div>
+
+    <div class="chat-input-row">
+      <input type="text" id="chatInput" placeholder="Ask a question about the translation…">
+      <button class="chat-send" id="chatSend" aria-label="Send">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"></line><polygon points="22 2 15 22 11 13 2 9 22 2"></polygon></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="hint">
+    <span>Press <kbd>Ctrl</kbd> + <kbd>Enter</kbd> to translate</span>
+    <span>AI translation with automatic fallback if the model is unavailable</span>
+  </div>
+
+</div>
+
+<script>
+const LANGS = [
+  ["en","English"],["es","Spanish"],["fr","French"],["de","German"],
+  ["it","Italian"],["pt","Portuguese"],["nl","Dutch"],["ru","Russian"],
+  ["zh","Chinese"],["ja","Japanese"],["ko","Korean"],["ar","Arabic"],
+  ["hi","Hindi"],["te","Telugu"],["ta","Tamil"],["bn","Bengali"],
+  ["ur","Urdu"],["tr","Turkish"],["pl","Polish"],["vi","Vietnamese"],
+  ["th","Thai"],["id","Indonesian"],["sv","Swedish"],["el","Greek"],
+  ["he","Hebrew"],["uk","Ukrainian"]
+];
+const LANG_NAME = Object.fromEntries(LANGS);
+
+const sourceSel = document.getElementById('sourceLang');
+const targetSel = document.getElementById('targetLang');
+const sourceCode = document.getElementById('sourceCode');
+const targetCode = document.getElementById('targetCode');
+const inputText = document.getElementById('inputText');
+const outputText = document.getElementById('outputText');
+const translateBtn = document.getElementById('translateBtn');
+const statusMsg = document.getElementById('statusMsg');
+const charCounter = document.getElementById('charCounter');
+const swapBtn = document.getElementById('swapBtn');
+const engineBadge = document.getElementById('engineBadge');
+const chatLog = document.getElementById('chatLog');
+const chatInput = document.getElementById('chatInput');
+const chatSend = document.getElementById('chatSend');
+const voiceToggle = document.getElementById('voiceToggle');
+
+function fillSelect(sel, selected){
+  LANGS.forEach(([code, name]) => {
+    const opt = document.createElement('option');
+    opt.value = code; opt.textContent = name;
+    if(code === selected) opt.selected = true;
+    sel.appendChild(opt);
+  });
+}
+fillSelect(sourceSel, 'en');
+fillSelect(targetSel, 'es');
+
+function updateCodes(){
+  sourceCode.textContent = sourceSel.value.toUpperCase();
+  targetCode.textContent = targetSel.value.toUpperCase();
+}
+updateCodes();
+sourceSel.addEventListener('change', updateCodes);
+targetSel.addEventListener('change', updateCodes);
+
+inputText.addEventListener('input', () => {
+  charCounter.textContent = `${inputText.value.length} / 480`;
+});
+
+document.getElementById('clearSource').addEventListener('click', () => {
+  inputText.value = '';
+  outputText.value = '';
+  charCounter.textContent = '0 / 480';
+  statusMsg.textContent = '\u00a0';
+  statusMsg.className = 'status';
+  engineBadge.classList.remove('show');
+});
+
+document.getElementById('copyTarget').addEventListener('click', (e) => {
+  if(!outputText.value) return;
+  navigator.clipboard.writeText(outputText.value).then(() => {
+    const btn = e.currentTarget;
+    btn.classList.add('copied');
+    setTimeout(() => btn.classList.remove('copied'), 1200);
+  });
+});
+
+let activeSpeechBtn = null;
+function speak(text, langCode, btn){
+  if(!text || !('speechSynthesis' in window)) return;
+  window.speechSynthesis.cancel();
+  if(activeSpeechBtn) activeSpeechBtn.classList.remove('speaking');
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = langCode;
+  if(btn){
+    activeSpeechBtn = btn;
+    btn.classList.add('speaking');
+    utter.onend = () => btn.classList.remove('speaking');
+    utter.onerror = () => btn.classList.remove('speaking');
+  }
+  window.speechSynthesis.speak(utter);
+}
+document.getElementById('speakSource').addEventListener('click', (e) => {
+  speak(inputText.value, sourceSel.value, e.currentTarget);
+});
+document.getElementById('speakTarget').addEventListener('click', (e) => {
+  speak(outputText.value, targetSel.value, e.currentTarget);
+});
+
+swapBtn.addEventListener('click', () => {
+  swapBtn.classList.add('spin');
+  setTimeout(() => swapBtn.classList.remove('spin'), 400);
+  const s = sourceSel.value, t = targetSel.value;
+  sourceSel.value = t; targetSel.value = s;
+  updateCodes();
+  const inV = inputText.value, outV = outputText.value;
+  inputText.value = outV; outputText.value = inV;
+  charCounter.textContent = `${inputText.value.length} / 480`;
+});
+
+async function callClaude(messages, system){
+  const body = { model: "claude-sonnet-4-6", max_tokens: 1000, messages };
+  if(system) body.system = system;
+  const res = await fetch("https://api.anthropic.com/v1/messages", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body)
+  });
+  if(!res.ok) throw new Error('AI request failed');
+  const data = await res.json();
+  const textBlock = (data.content || []).find(b => b.type === 'text');
+  if(!textBlock) throw new Error('No text in AI response');
+  return textBlock.text;
+}
+
+async function translateWithAI(text, srcName, tgtName){
+  const raw = await callClaude([{
+    role: "user",
+    content: `Translate the following text from ${srcName} to ${tgtName}. Respond ONLY with raw JSON, no markdown fences, no preamble, in this exact shape: {"translation":"...","note":"a short one-sentence note on tone or nuance, or empty string if nothing notable"}\n\nText: ${JSON.stringify(text)}`
+  }]);
+  const clean = raw.replace(/```json|```/g, '').trim();
+  const parsed = JSON.parse(clean);
+  if(!parsed.translation) throw new Error('Malformed AI response');
+  return parsed;
+}
+
+async function translateWithFallback(text, srcCode, tgtCode){
+  const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${srcCode}|${tgtCode}`;
+  const res = await fetch(url);
+  if(!res.ok) throw new Error('Fallback request failed');
+  const data = await res.json();
+  if(data.responseData && data.responseData.translatedText){
+    return { translation: data.responseData.translatedText, note: '' };
+  }
+  throw new Error('No translation returned');
+}
+
+let lastTranslation = { source: '', target: '', sourceLang: '', targetLang: '' };
+
+async function translate(){
+  const text = inputText.value.trim();
+  if(!text){
+    statusMsg.textContent = 'Enter some text first.';
+    statusMsg.className = 'status err';
+    return;
+  }
+  if(sourceSel.value === targetSel.value){
+    outputText.value = text;
+    statusMsg.textContent = 'Source and target are the same language.';
+    statusMsg.className = 'status';
+    return;
+  }
+
+  translateBtn.disabled = true;
+  translateBtn.textContent = 'Translating…';
+  outputText.classList.add('loading');
+  outputText.value = 'Thinking through phrasing…';
+  statusMsg.textContent = 'Asking the AI translator…';
+  statusMsg.className = 'status';
+  engineBadge.classList.remove('show');
+
+  const srcName = LANG_NAME[sourceSel.value];
+  const tgtName = LANG_NAME[targetSel.value];
+  let result, engine;
+
+  try{
+    result = await translateWithAI(text, srcName, tgtName);
+    engine = 'ai';
+  } catch(err){
+    try{
+      statusMsg.textContent = 'AI engine unavailable, using fallback dictionary…';
+      result = await translateWithFallback(text, sourceSel.value, targetSel.value);
+      engine = 'fallback';
+    } catch(err2){
+      outputText.classList.remove('loading');
+      outputText.value = '';
+      statusMsg.textContent = 'Translation failed. Check your connection and try again.';
+      statusMsg.className = 'status err';
+      translateBtn.disabled = false;
+      translateBtn.textContent = 'Translate';
+      return;
+    }
+  }
+
+  outputText.classList.remove('loading');
+  outputText.value = result.translation;
+  lastTranslation = { source: text, target: result.translation, sourceLang: srcName, targetLang: tgtName };
+
+  engineBadge.textContent = engine === 'ai' ? 'AI' : 'Fallback';
+  engineBadge.classList.toggle('fallback', engine === 'fallback');
+  engineBadge.classList.add('show');
+
+  statusMsg.textContent = result.note ? result.note : 'Done.';
+  statusMsg.className = 'status';
+  translateBtn.disabled = false;
+  translateBtn.textContent = 'Translate';
+}
+
+translateBtn.addEventListener('click', translate);
+inputText.addEventListener('keydown', (e) => {
+  if((e.ctrlKey || e.metaKey) && e.key === 'Enter') translate();
+});
+
+function addMessage(role, text, className){
+  const div = document.createElement('div');
+  div.className = `msg ${role}${className ? ' ' + className : ''}`;
+  if(role === 'assistant' && !className){
+    const span = document.createElement('span');
+    span.className = 'bubble-text';
+    span.textContent = text;
+    const replay = document.createElement('button');
+    replay.className = 'replay';
+    replay.setAttribute('aria-label', 'Replay this reply');
+    replay.innerHTML = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.5 8.5a5 5 0 0 1 0 7"></path></svg>';
+    replay.addEventListener('click', () => speak(text, 'en', replay));
+    div.appendChild(span);
+    div.appendChild(replay);
+  } else {
+    div.textContent = text;
+  }
+  chatLog.appendChild(div);
+  chatLog.scrollTop = chatLog.scrollHeight;
+  return div;
+}
+
+async function sendChat(promptText){
+  const text = (promptText || chatInput.value).trim();
+  if(!text) return;
+  addMessage('user', text);
+  chatInput.value = '';
+  chatSend.disabled = true;
+  const pending = addMessage('assistant', 'Thinking…', 'pending');
+
+  const context = lastTranslation.source
+    ? `Context: the user translated "${lastTranslation.source}" from ${lastTranslation.sourceLang} to ${lastTranslation.targetLang}, getting "${lastTranslation.target}". Answer their question about it in 2-3 short sentences, plainly, no markdown formatting.`
+    : `The user hasn't translated anything yet. Gently let them know, and answer generally if you can, in 2-3 short sentences, no markdown formatting.`;
+
+  try{
+    const reply = await callClaude(
+      [{ role: "user", content: text }],
+      context
+    );
+    pending.remove();
+    const bubble = addMessage('assistant', reply.trim());
+    if(voiceToggle.checked){
+      const replayBtn = bubble.querySelector('.replay');
+      speak(reply.trim(), 'en', replayBtn);
+    }
+  } catch(err){
+    pending.remove();
+    addMessage('assistant', "I couldn't reach the assistant just now. Try again in a moment.", 'err');
+  } finally {
+    chatSend.disabled = false;
+  }
+}
+
+chatSend.addEventListener('click', () => sendChat());
+chatInput.addEventListener('keydown', (e) => { if(e.key === 'Enter') sendChat(); });
+document.querySelectorAll('.chip').forEach(chip => {
+  chip.addEventListener('click', () => sendChat(chip.dataset.prompt));
+});
+</script>
+</body>
+</html>
